@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TillCounter</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1a1d27">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TillCounter">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -503,6 +511,63 @@
     .denom-total { min-width: 60px; font-size: 12px; }
     .confirm-box .big-num { font-size: 30px; }
   }
+
+  /* Install popup */
+  .install-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 16px;
+    z-index: 1000;
+  }
+  .install-overlay.show { display: flex; }
+  .install-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    margin-bottom: env(safe-area-inset-bottom);
+  }
+  .install-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 32px;
+    height: 32px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-dim);
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .install-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding-right: 36px; }
+  .install-head img { width: 48px; height: 48px; border-radius: 10px; }
+  .install-head h3 { font-size: 18px; font-weight: 600; }
+  .install-body { color: var(--text-dim); font-size: 15px; line-height: 1.5; }
+  .install-body ol { margin: 8px 0 0 20px; }
+  .install-body li { margin: 4px 0; }
+  .install-body strong { color: var(--text); }
+  .install-btn {
+    width: 100%;
+    margin-top: 16px;
+    padding: 14px;
+    background: var(--accent);
+    color: #0f1117;
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'Outfit', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .install-btn[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -974,6 +1039,96 @@ function restart() {
 }
 
 init();
+</script>
+
+<div class="install-overlay" id="installOverlay" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+  <div class="install-card">
+    <button class="install-close" id="installClose" aria-label="Close">✕</button>
+    <div class="install-head">
+      <img src="/icon-192.png" alt="">
+      <h3 id="installTitle">Install TillCounter</h3>
+    </div>
+    <div class="install-body" id="installBody"></div>
+    <button class="install-btn" id="installBtn" hidden>Install app</button>
+  </div>
+</div>
+
+<script>
+// Install popup: phones and tablets only, never inside the installed app, back on every browser visit.
+(function () {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+  if (standalone) return;
+
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(ua);
+  if (!isIOS && !isAndroid) return;
+
+  const overlay = document.getElementById('installOverlay');
+  const body = document.getElementById('installBody');
+  const btn = document.getElementById('installBtn');
+  let deferred = null;
+  let shown = false;
+
+  function show(html, withButton) {
+    body.innerHTML = html;
+    btn.hidden = !withButton;
+    overlay.classList.add('show');
+    shown = true;
+  }
+  function hide() { overlay.classList.remove('show'); }
+
+  document.getElementById('installClose').addEventListener('click', hide);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) hide(); });
+
+  btn.addEventListener('click', async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    const choice = await deferred.userChoice;
+    deferred = null;
+    if (choice.outcome === 'accepted') hide();
+  });
+
+  window.addEventListener('appinstalled', hide);
+
+  if (isIOS) {
+    show('Add it to your home screen to use it like an app:<ol>' +
+      '<li>Tap the <strong>Share</strong> button (the square with an arrow).</li>' +
+      '<li>Tap <strong>Add to Home Screen</strong>. You may need to tap <strong>More</strong> or scroll down to see it.</li>' +
+      '<li>Tap <strong>Add</strong>, then open TillCounter from your home screen.</li></ol>', false);
+    return;
+  }
+
+  // Android: Chrome fires beforeinstallprompt when the app can be installed with one tap.
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e;
+    show('Install it on your phone to open it like an app, full screen, from your home screen.', true);
+  });
+
+  // No prompt after a moment: either it is already installed or the browser has no install prompt.
+  setTimeout(async () => {
+    if (shown) return;
+    let installed = false;
+    if ('getInstalledRelatedApps' in navigator) {
+      try { installed = (await navigator.getInstalledRelatedApps()).length > 0; } catch (_) {}
+    }
+    if (installed) {
+      show('TillCounter is already installed on this phone. Open it from your home screen or app drawer instead of the browser.', false);
+    } else {
+      show('Install it on your phone to use it like an app:<ol>' +
+        '<li>Tap the browser menu (<strong>⋮</strong> or <strong>☰</strong>).</li>' +
+        '<li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>' +
+        '<li>Open TillCounter from your home screen.</li></ol>', false);
+    }
+  }, 2500);
+})();
 </script>
 
 </body>
