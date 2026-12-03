@@ -3,8 +3,8 @@
   "private": true,
   "description": "Deploys TillCounter to till.greenvillebeverage.com with the cf CLI.",
   "devDependencies": {
-    "cf": "^1.0.0-beta.13",
-    "wrangler": "latest"
+    "cf": "1.0.0-beta.13",
+    "wrangler": "4.149.0"
   },
   "type": "module"
 }
