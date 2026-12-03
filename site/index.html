@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TillCounter</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232736;
+    --border: #2e3348;
+    --text: #e8eaf0;
+    --text-dim: #8b90a5;
+    --accent: #4ade80;
+    --accent-dim: #22633d;
+    --accent-glow: rgba(74, 222, 128, 0.15);
+    --red: #f87171;
+    --red-dim: rgba(248, 113, 113, 0.15);
+    --yellow: #fbbf24;
+    --yellow-dim: rgba(251, 191, 36, 0.15);
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  header {
+    width: 100%;
+    padding: 24px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .logo {
+    font-family: 'DM Mono', monospace;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .back-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: 'Outfit', sans-serif;
+    font-size: 14px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: none;
+  }
+  .back-btn:hover { color: var(--text); border-color: var(--text-dim); }
+  .back-btn.visible { display: block; }
+
+  .step-indicator {
+    display: flex;
+    gap: 8px;
+    padding: 24px 0 8px;
+  }
+  .step-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: all 0.3s;
+  }
+  .step-dot.active { background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+  .step-dot.done { background: var(--accent-dim); }
+
+  main {
+    width: 100%;
+    max-width: 640px;
+    padding: 16px 24px 80px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .step { display: none; width: 100%; animation: fadeIn 0.3s ease; }
+  .step.active { display: flex; flex-direction: column; align-items: center; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  h2 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  .subtitle {
+    font-size: 14px;
+    color: var(--text-dim);
+    margin-bottom: 24px;
+    text-align: center;
+  }
+
+  /* Denomination cards */
+  .denom-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .section-header {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    padding: 12px 4px 4px;
+    border-bottom: 1px solid var(--border);
+    margin-top: 4px;
+  }
+  .section-header:first-child { margin-top: 0; padding-top: 0; }
+  .section-header .sh-icon { margin-right: 6px; }
+
+  .denom-row {
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    gap: 8px;
+    transition: border-color 0.2s;
+  }
+  .denom-row:focus-within { border-color: var(--accent); }
+
+  .denom-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--accent);
+    min-width: 60px;
+  }
+  .denom-label.coin { color: var(--yellow); }
+  .denom-label.roll { color: #c084fc; min-width: 76px; }
+
+  .counter-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+    justify-content: center;
+  }
+
+  .ctr-btn {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .ctr-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .ctr-btn:active { transform: scale(0.92); }
+  .ctr-btn.big { font-size: 11px; }
+
+  .count-display {
+    width: 56px; height: 36px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+    -moz-appearance: textfield;
+  }
+  .count-display::-webkit-inner-spin-button,
+  .count-display::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .count-display:focus { border-color: var(--accent); }
+
+  .denom-total {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: var(--text-dim);
+    min-width: 72px;
+    text-align: right;
+  }
+
+  .running-total {
+    width: 100%;
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--accent-dim);
+    border-radius: var(--radius);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .running-total span:first-child {
+    font-size: 14px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  .running-total span:last-child {
+    font-family: 'DM Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  /* DoorDash step */
+  .dd-count-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .dd-orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-height: 340px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .dd-order-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+  }
+  .dd-order-row span {
+    font-size: 14px;
+    color: var(--text-dim);
+    min-width: 70px;
+  }
+  .dd-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .dd-input:focus { border-color: var(--accent); }
+
+  /* Buttons */
+  .next-btn {
+    margin-top: 24px;
+    padding: 14px 40px;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: 'Outfit', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+  .next-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .next-btn:active { transform: scale(0.97); }
+
+  /* Confirm step */
+  .confirm-box {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .confirm-box .big-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 40px;
+    font-weight: 500;
+    color: var(--accent);
+    margin: 8px 0;
+  }
+  .confirm-box .label {
+    font-size: 13px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .confirm-btns {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+  }
+  .confirm-btns button {
+    flex: 1;
+    padding: 14px;
+    border-radius: var(--radius);
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+  }
+  .confirm-btns .yes-btn {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .confirm-btns .no-btn {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .confirm-btns button:hover { filter: brightness(1.1); }
+
+  /* Expected deposit input */
+  .expected-input-wrap {
+    width: 100%;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    animation: fadeIn 0.3s;
+  }
+  .expected-input-wrap.visible { display: flex; }
+
+  .expected-input {
+    width: 200px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 24px;
+    text-align: center;
+    padding: 12px;
+    outline: none;
+  }
+  .expected-input:focus { border-color: var(--accent); }
+
+  /* Results */
+  .result-section {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .over-under-box {
+    width: 100%;
+    padding: 20px 24px;
+    border-radius: var(--radius);
+    text-align: center;
+  }
+  .over-under-box.over {
+    background: var(--accent-glow);
+    border: 1px solid var(--accent-dim);
+  }
+  .over-under-box.under {
+    background: var(--red-dim);
+    border: 1px solid rgba(248,113,113,0.3);
+  }
+  .over-under-box.even {
+    background: var(--accent-glow);
+    border: 1px solid var(--accent-dim);
+  }
+  .over-under-box .ou-label {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+  .over-under-box .ou-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 36px;
+    font-weight: 500;
+  }
+  .over-under-box.over .ou-value { color: var(--accent); }
+  .over-under-box.under .ou-value { color: var(--red); }
+  .over-under-box.even .ou-value { color: var(--accent); }
+
+  .breakdown-card {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .breakdown-header {
+    padding: 14px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+  }
+  .breakdown-header.remove { background: var(--red-dim); color: var(--red); }
+  .breakdown-header.keep { background: var(--accent-glow); color: var(--accent); }
+
+  .breakdown-list {
+    padding: 8px 0;
+  }
+  .breakdown-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 18px;
+  }
+  .breakdown-item .bi-denom {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .breakdown-item .bi-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .breakdown-item .bi-total {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .summary-row span:first-child {
+    font-size: 13px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  .summary-row span:last-child {
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .restart-btn {
+    margin-top: 20px;
+    padding: 12px 32px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .restart-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  @media (max-width: 500px) {
+    main { padding: 12px 16px 80px; }
+    .denom-label { min-width: 48px; font-size: 13px; }
+    .ctr-btn { width: 32px; height: 32px; font-size: 12px; }
+    .count-display { width: 48px; font-size: 14px; }
+    .denom-total { min-width: 60px; font-size: 12px; }
+    .confirm-box .big-num { font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="back-btn" id="backBtn" onclick="goBack()">← Back</button>
+  <div class="logo">TillCounter</div>
+  <div style="width:70px"></div>
+</header>
+
+<main>
+  <div class="step-indicator" id="stepIndicator">
+    <div class="step-dot active"></div>
+    <div class="step-dot"></div>
+    <div class="step-dot"></div>
+    <div class="step-dot"></div>
+  </div>
+
+  <!-- STEP 1: Cash Count -->
+  <div class="step active" id="step1">
+    <h2>Count Your Drawer</h2>
+    <p class="subtitle">Enter the quantity of each bill and coin</p>
+    <div class="denom-grid" id="denomGrid"></div>
+    <div class="running-total">
+      <span>Drawer Total</span>
+      <span id="cashTotal">$0.00</span>
+    </div>
+    <button class="next-btn" onclick="goToStep(2)">Next → DoorDash</button>
+  </div>
+
+  <!-- STEP 2: DoorDash -->
+  <div class="step" id="step2">
+    <h2>DoorDash Orders</h2>
+    <p class="subtitle">How many DoorDash orders today?</p>
+    <div class="dd-count-row">
+      <button class="ctr-btn big" onclick="changeDDCount(-10)">−10</button>
+      <button class="ctr-btn" onclick="changeDDCount(-1)">−</button>
+      <input type="number" class="count-display" id="ddCountInput" value="0" min="0" onchange="setDDCount(this.value)">
+      <button class="ctr-btn" onclick="changeDDCount(1)">+</button>
+      <button class="ctr-btn big" onclick="changeDDCount(10)">+10</button>
+    </div>
+    <div class="dd-orders-list" id="ddOrdersList"></div>
+    <div class="running-total">
+      <span>DoorDash Total</span>
+      <span id="ddTotal">$0.00</span>
+    </div>
+    <button class="next-btn" onclick="goToStep(3)">Next → Confirm</button>
+  </div>
+
+  <!-- STEP 3: Confirm -->
+  <div class="step" id="step3">
+    <h2>Expected Deposit</h2>
+    <p class="subtitle">Cash + DoorDash − $250 drawer float</p>
+
+    <div class="confirm-box">
+      <div class="label">Cash Total</div>
+      <div id="confirmCash" style="font-family:'DM Mono',monospace;font-size:18px;color:var(--text);margin:4px 0;">$0.00</div>
+    </div>
+    <div class="confirm-box">
+      <div class="label">DoorDash Total</div>
+      <div id="confirmDD" style="font-family:'DM Mono',monospace;font-size:18px;color:var(--text);margin:4px 0;">$0.00</div>
+    </div>
+    <div class="confirm-box" style="border-color:var(--accent-dim)">
+      <div class="label">Calculated Deposit</div>
+      <div class="big-num" id="calcDeposit">$0.00</div>
+      <div class="label" style="margin-top:4px;font-size:12px;">(Cash + DoorDash − $250)</div>
+    </div>
+
+    <p style="margin:16px 0 8px;font-size:15px;color:var(--text);">Does this match the expected deposit?</p>
+    <div class="confirm-btns">
+      <button class="yes-btn" onclick="confirmDeposit(true)">Yes, it matches</button>
+      <button class="no-btn" onclick="confirmDeposit(false)">No, enter manually</button>
+    </div>
+
+    <div class="expected-input-wrap" id="expectedInputWrap">
+      <label style="font-size:14px;color:var(--text-dim);">Enter Expected Deposit</label>
+      <input type="number" step="0.01" class="expected-input" id="expectedInput" placeholder="0.00">
+      <button class="next-btn" onclick="goToStep(4)">Calculate →</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: Results -->
+  <div class="step" id="step4">
+    <h2>Results</h2>
+    <p class="subtitle" id="resultsSubtitle"></p>
+    <div class="result-section" id="resultSection"></div>
+    <button class="restart-btn" onclick="restart()">↻ Start Over</button>
+  </div>
+</main>
+
+<script>
+const DENOMS = [
+  { value: 100,  label: '$100', type: 'bill', group: 'bills' },
+  { value: 50,   label: '$50',  type: 'bill', group: 'bills' },
+  { value: 20,   label: '$20',  type: 'bill', group: 'bills' },
+  { value: 10,   label: '$10',  type: 'bill', group: 'bills' },
+  { value: 5,    label: '$5',   type: 'bill', group: 'bills' },
+  { value: 2,    label: '$2',   type: 'bill', group: 'bills' },
+  { value: 1,    label: '$1',   type: 'bill', group: 'bills' },
+];
+
+const ROLLS = [
+  { value: 10,   label: 'Quarters',  type: 'roll', key: 'roll_quarters' },
+  { value: 5,    label: 'Dimes',     type: 'roll', key: 'roll_dimes' },
+  { value: 2,    label: 'Nickels',   type: 'roll', key: 'roll_nickels' },
+  { value: 0.50, label: 'Pennies',   type: 'roll', key: 'roll_pennies' },
+];
+
+const COINS = [
+  { value: 0.50, label: '50¢',  type: 'coin', group: 'coins' },
+  { value: 0.25, label: '25¢',  type: 'coin', group: 'coins' },
+  { value: 0.10, label: '10¢',  type: 'coin', group: 'coins' },
+  { value: 0.05, label: '5¢',   type: 'coin', group: 'coins' },
+  { value: 0.01, label: '1¢',   type: 'coin', group: 'coins' },
+];
+
+const ALL_DENOMS = [...DENOMS, ...COINS];
+
+let counts = {};
+let rollCounts = {};
+let ddOrderCount = 0;
+let ddOrderAmounts = [];
+let currentStep = 1;
+let expectedDeposit = null;
+
+function makeRow(key, label, type, value, counterId, totalId, changeFunc, setFunc) {
+  const row = document.createElement('div');
+  row.className = 'denom-row';
+  row.innerHTML = `
+    <span class="denom-label ${type}">${label}</span>
+    <div class="counter-controls">
+      <button class="ctr-btn big" onclick="${changeFunc}('${key}',-10)">−10</button>
+      <button class="ctr-btn" onclick="${changeFunc}('${key}',-1)">−</button>
+      <input type="number" class="count-display" id="${counterId}" value="0" min="0"
+        onchange="${setFunc}('${key}',this.value)">
+      <button class="ctr-btn" onclick="${changeFunc}('${key}',1)">+</button>
+      <button class="ctr-btn big" onclick="${changeFunc}('${key}',10)">+10</button>
+    </div>
+    <span class="denom-total" id="${totalId}">$0.00</span>
+  `;
+  return row;
+}
+
+function addSectionHeader(grid, text) {
+  const h = document.createElement('div');
+  h.className = 'section-header';
+  h.textContent = text;
+  grid.appendChild(h);
+}
+
+function init() {
+  const grid = document.getElementById('denomGrid');
+  grid.innerHTML = '';
+
+  // Bills
+  addSectionHeader(grid, '💵  Bills');
+  DENOMS.forEach(d => {
+    counts[d.value] = 0;
+    grid.appendChild(makeRow(d.value, d.label, d.type, d.value,
+      `count-${d.value}`, `total-${d.value}`, 'changeDenom', 'setDenom'));
+  });
+
+  // Coin Rolls
+  addSectionHeader(grid, '🪙  Coin Rolls');
+  ROLLS.forEach(r => {
+    rollCounts[r.key] = 0;
+    grid.appendChild(makeRow(r.key, r.label, r.type, r.value,
+      `count-${r.key}`, `total-${r.key}`, 'changeRoll', 'setRoll'));
+  });
+
+  // Loose Coins
+  addSectionHeader(grid, '🪙  Loose Coins');
+  COINS.forEach(d => {
+    counts[d.value] = 0;
+    grid.appendChild(makeRow(d.value, d.label, d.type, d.value,
+      `count-${d.value}`, `total-${d.value}`, 'changeDenom', 'setDenom'));
+  });
+
+  updateCashTotal();
+}
+
+function changeDenom(val, delta) {
+  counts[val] = Math.max(0, (counts[val] || 0) + delta);
+  document.getElementById(`count-${val}`).value = counts[val];
+  document.getElementById(`total-${val}`).textContent = fmt(counts[val] * val);
+  updateCashTotal();
+}
+
+function setDenom(val, num) {
+  counts[val] = Math.max(0, parseInt(num) || 0);
+  document.getElementById(`count-${val}`).value = counts[val];
+  document.getElementById(`total-${val}`).textContent = fmt(counts[val] * val);
+  updateCashTotal();
+}
+
+function changeRoll(key, delta) {
+  const r = ROLLS.find(r => r.key === key);
+  rollCounts[key] = Math.max(0, (rollCounts[key] || 0) + delta);
+  document.getElementById(`count-${key}`).value = rollCounts[key];
+  document.getElementById(`total-${key}`).textContent = fmt(rollCounts[key] * r.value);
+  updateCashTotal();
+}
+
+function setRoll(key, num) {
+  const r = ROLLS.find(r => r.key === key);
+  rollCounts[key] = Math.max(0, parseInt(num) || 0);
+  document.getElementById(`count-${key}`).value = rollCounts[key];
+  document.getElementById(`total-${key}`).textContent = fmt(rollCounts[key] * r.value);
+  updateCashTotal();
+}
+
+function getCashTotal() {
+  let total = 0;
+  DENOMS.forEach(d => { total += (counts[d.value] || 0) * d.value; });
+  COINS.forEach(d => { total += (counts[d.value] || 0) * d.value; });
+  ROLLS.forEach(r => { total += (rollCounts[r.key] || 0) * r.value; });
+  return Math.round(total * 100) / 100;
+}
+
+function updateCashTotal() {
+  document.getElementById('cashTotal').textContent = fmt(getCashTotal());
+}
+
+function fmt(n) {
+  return '$' + Math.abs(n).toFixed(2);
+}
+
+// DoorDash
+function changeDDCount(delta) {
+  ddOrderCount = Math.max(0, ddOrderCount + delta);
+  document.getElementById('ddCountInput').value = ddOrderCount;
+  renderDDOrders();
+}
+
+function setDDCount(val) {
+  ddOrderCount = Math.max(0, parseInt(val) || 0);
+  document.getElementById('ddCountInput').value = ddOrderCount;
+  renderDDOrders();
+}
+
+function renderDDOrders() {
+  const list = document.getElementById('ddOrdersList');
+  // Preserve existing values
+  const existing = [];
+  for (let i = 0; i < ddOrderAmounts.length; i++) existing.push(ddOrderAmounts[i]);
+  ddOrderAmounts = [];
+  list.innerHTML = '';
+  for (let i = 0; i < ddOrderCount; i++) {
+    ddOrderAmounts.push(existing[i] || 0);
+    const row = document.createElement('div');
+    row.className = 'dd-order-row';
+    row.innerHTML = `
+      <span>Order #${i + 1}</span>
+      <input type="number" step="0.01" class="dd-input" value="${ddOrderAmounts[i] || ''}"
+        placeholder="0.00" onchange="updateDDOrder(${i},this.value)" oninput="updateDDOrder(${i},this.value)">
+    `;
+    list.appendChild(row);
+  }
+  updateDDTotal();
+}
+
+function updateDDOrder(idx, val) {
+  ddOrderAmounts[idx] = parseFloat(val) || 0;
+  updateDDTotal();
+}
+
+function getDDTotal() {
+  return Math.round(ddOrderAmounts.reduce((s, v) => s + v, 0) * 100) / 100;
+}
+
+function updateDDTotal() {
+  document.getElementById('ddTotal').textContent = fmt(getDDTotal());
+}
+
+// Navigation
+function goToStep(step) {
+  currentStep = step;
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+  document.getElementById(`step${step}`).classList.add('active');
+
+  document.querySelectorAll('.step-dot').forEach((dot, i) => {
+    dot.className = 'step-dot';
+    if (i + 1 < step) dot.classList.add('done');
+    if (i + 1 === step) dot.classList.add('active');
+  });
+
+  document.getElementById('backBtn').classList.toggle('visible', step > 1);
+
+  if (step === 3) populateConfirm();
+  if (step === 4) showResults();
+}
+
+function goBack() {
+  if (currentStep > 1) goToStep(currentStep - 1);
+}
+
+function populateConfirm() {
+  const cash = getCashTotal();
+  const dd = getDDTotal();
+  const calc = Math.round((cash + dd - 250) * 100) / 100;
+  document.getElementById('confirmCash').textContent = fmt(cash);
+  document.getElementById('confirmDD').textContent = fmt(dd);
+  document.getElementById('calcDeposit').textContent = fmt(calc);
+  document.getElementById('expectedInputWrap').classList.remove('visible');
+  expectedDeposit = null;
+}
+
+function confirmDeposit(matches) {
+  if (matches) {
+    const cash = getCashTotal();
+    const dd = getDDTotal();
+    expectedDeposit = Math.round((cash + dd - 250) * 100) / 100;
+    goToStep(4);
+  } else {
+    document.getElementById('expectedInputWrap').classList.add('visible');
+    document.getElementById('expectedInput').focus();
+  }
+}
+
+function showResults() {
+  if (expectedDeposit === null) {
+    expectedDeposit = parseFloat(document.getElementById('expectedInput').value) || 0;
+  }
+  const cash = getCashTotal();
+  const dd = getDDTotal();
+  const calcDeposit = Math.round((cash + dd - 250) * 100) / 100;
+  const overUnder = Math.round((calcDeposit - expectedDeposit) * 100) / 100;
+
+  const section = document.getElementById('resultSection');
+  let html = '';
+
+  // Summary boxes
+  html += `<div class="confirm-box"><div class="label">Cash Total</div><div style="font-family:'DM Mono',monospace;font-size:18px;color:var(--text);margin:4px 0">${fmt(cash)}</div></div>`;
+  html += `<div class="confirm-box"><div class="label">DoorDash Total</div><div style="font-family:'DM Mono',monospace;font-size:18px;color:var(--text);margin:4px 0">${fmt(dd)}</div></div>`;
+  html += `<div class="confirm-box"><div class="label">Expected Deposit</div><div style="font-family:'DM Mono',monospace;font-size:18px;color:var(--text);margin:4px 0">${fmt(expectedDeposit)}</div></div>`;
+
+  // Over/Under
+  let ouClass = overUnder > 0 ? 'over' : overUnder < 0 ? 'under' : 'even';
+  let ouLabel = overUnder > 0 ? 'OVER' : overUnder < 0 ? 'SHORT' : 'EVEN';
+  let sign = overUnder > 0 ? '+' : overUnder < 0 ? '−' : '';
+  html += `<div class="over-under-box ${ouClass}">
+    <div class="ou-label">${ouLabel}</div>
+    <div class="ou-value">${sign}${fmt(overUnder)}</div>
+  </div>`;
+
+  // Calculate what to remove and keep for $250
+  const removal = calcRemoval();
+  
+  // Deposit (remove) breakdown
+  html += `<div class="breakdown-card">
+    <div class="breakdown-header remove">Remove for Deposit</div>
+    <div class="breakdown-list">`;
+  let removeTotal = 0;
+  removal.remove.forEach(r => {
+    if (r.count > 0) {
+      const t = Math.round(r.count * r.value * 100) / 100;
+      removeTotal += t;
+      html += `<div class="breakdown-item">
+        <span class="bi-denom">${r.label}</span>
+        <span class="bi-count">×${r.count}</span>
+        <span class="bi-total" style="color:var(--red)">${fmt(t)}</span>
+      </div>`;
+    }
+  });
+  html += `</div><div class="summary-row">
+    <span>Deposit Total</span>
+    <span style="color:var(--red)">${fmt(removeTotal)}</span>
+  </div></div>`;
+
+  // Keep in drawer
+  html += `<div class="breakdown-card">
+    <div class="breakdown-header keep">Stays in Drawer ($250)</div>
+    <div class="breakdown-list">`;
+  let keepTotal = 0;
+  removal.keep.forEach(r => {
+    if (r.count > 0) {
+      const t = Math.round(r.count * r.value * 100) / 100;
+      keepTotal += t;
+      html += `<div class="breakdown-item">
+        <span class="bi-denom">${r.label}</span>
+        <span class="bi-count">×${r.count}</span>
+        <span class="bi-total" style="color:var(--accent)">${fmt(t)}</span>
+      </div>`;
+    }
+  });
+  html += `</div><div class="summary-row">
+    <span>Drawer Total</span>
+    <span style="color:var(--accent)">${fmt(keepTotal)}</span>
+  </div></div>`;
+
+  section.innerHTML = html;
+
+  const sub = document.getElementById('resultsSubtitle');
+  if (overUnder === 0) sub.textContent = 'Drawer is even — nice work!';
+  else if (overUnder > 0) sub.textContent = `Drawer is $${Math.abs(overUnder).toFixed(2)} over`;
+  else sub.textContent = `Drawer is $${Math.abs(overUnder).toFixed(2)} short`;
+}
+
+function calcRemoval() {
+  // We want to leave exactly $250 in the drawer
+  // Rolls always stay — only remove bills and loose coins
+  let remaining = getCashTotal();
+  let target = 250; // keep this much
+
+  // Rolls are never removed, so subtract their value from what we need to keep
+  let rollTotal = 0;
+  ROLLS.forEach(r => { rollTotal += (rollCounts[r.key] || 0) * r.value; });
+
+  // Build list of removable items only (bills + loose coins)
+  const items = [];
+  DENOMS.forEach(d => {
+    items.push({ key: 'bill_' + d.value, label: d.label, value: d.value, count: counts[d.value] || 0 });
+  });
+  COINS.forEach(d => {
+    items.push({ key: 'coin_' + d.value, label: d.label, value: d.value, count: counts[d.value] || 0 });
+  });
+
+  // Clone counts
+  const kept = {};
+  const removed = {};
+  items.forEach(it => {
+    kept[it.key] = it.count;
+    removed[it.key] = 0;
+  });
+
+  // How much to remove from bills+coins (rolls stay, so target is reduced by roll value)
+  let toRemove = Math.round((remaining - target) * 100) / 100;
+
+  if (toRemove > 0) {
+    // Remove largest first (items are already in descending value order)
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      while (kept[it.key] > 0 && toRemove >= it.value - 0.001) {
+        kept[it.key]--;
+        removed[it.key]++;
+        toRemove = Math.round((toRemove - it.value) * 100) / 100;
+      }
+    }
+  }
+
+  const removeArr = items.map(it => ({ label: it.label, value: it.value, count: removed[it.key] }));
+
+  // Keep list includes rolls (always kept) plus remaining bills/coins
+  const keepArr = [];
+  ROLLS.forEach(r => {
+    if (rollCounts[r.key] > 0) {
+      keepArr.push({ label: r.label + ' Roll', value: r.value, count: rollCounts[r.key] });
+    }
+  });
+  items.forEach(it => {
+    keepArr.push({ label: it.label, value: it.value, count: kept[it.key] });
+  });
+
+  return { remove: removeArr, keep: keepArr };
+}
+
+function restart() {
+  counts = {};
+  rollCounts = {};
+  ddOrderCount = 0;
+  ddOrderAmounts = [];
+  expectedDeposit = null;
+  document.getElementById('ddCountInput').value = 0;
+  document.getElementById('ddOrdersList').innerHTML = '';
+  document.getElementById('ddTotal').textContent = '$0.00';
+  document.getElementById('expectedInput').value = '';
+  init();
+  goToStep(1);
+}
+
+init();
+</script>
+
+</body>
+</html>
